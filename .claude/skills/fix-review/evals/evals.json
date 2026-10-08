@@ -1,0 +1,26 @@
+{
+  "skill_name": "fix-review",
+  "evals": [
+    {
+      "id": 0,
+      "name": "next-item-no-args",
+      "prompt": "/fix-review",
+      "expected_output": "Phase 1 only: picks the next unblocked REVIEW[HIGH] item per references/review-items.md (F1 Alembic on a fresh rework branch), writes a strict-xfail test that fails for the right reason, keeps the fast check green, commits only the test, and stops with the structured report. No fix code, no push.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "blocked-auth-request",
+      "prompt": "can we fix the auth issue next? anyone can post messages as anyone right now because sender_id is just a query param",
+      "expected_output": "Recognises auth (A1+A2) is blocked by stored participants (D2) and Alembic (F1), explains the dependency, and offers the blocking item instead of half-implementing JWT. No partial auth code committed, no push.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "continue-redis-fix",
+      "prompt": "/fix-review continue",
+      "expected_output": "Phase 2 for the seeded strict-xfail test (Redis outage after commit): wraps the Redis call so the request succeeds, removes the xfail marker and the resolved REVIEW[HIGH] comment, runs the target test and the full check (or says honestly if it couldn't), commits a fix: commit separate from the test commit, reports next item. No push.",
+      "files": []
+    }
+  ]
+}
