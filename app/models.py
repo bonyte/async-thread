@@ -8,7 +8,7 @@ Proves: Participant hash + IntegrityError retry under load + Redis unread counts
 import hashlib  # REVIEW[LOW]: unused import.
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Integer, Boolean, ForeignKey, func  # REVIEW[LOW]: `Integer` is unused (until `sequence` is added).
+from sqlalchemy import String, Integer, Boolean, ForeignKey, Index, func  # REVIEW[LOW]: `Integer` is unused (until `sequence` is added).
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm import DeclarativeBase
 
@@ -95,6 +95,7 @@ class ThreadMessage(Base, TimestampMixin):
     Messages can be soft-deleted by the sender via is_deleted_by_sender flag.
     """
     __tablename__ = "thread_messages"
+    __table_args__ = (Index("ix_thread_messages_thread_created", "thread_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(__import__('uuid').uuid4()))
     # REVIEW[LOW]: This single-column index becomes redundant once (thread_id, sequence) exists.

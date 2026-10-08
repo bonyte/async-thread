@@ -25,7 +25,7 @@ from pathlib import Path
 
 import redis.asyncio as redis
 import sqlalchemy
-from sqlalchemy import Index, func, inspect, select, text
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
@@ -38,7 +38,9 @@ from app.services import participant_hash  # noqa: E402
 
 # Logical database 15 keeps benchmark keys away from the development data in database 0.
 DEFAULT_REDIS_URL = "redis://:redispassword@localhost:56379/15"
-INDEX_NAME = "ix_bench_thread_created"
+# The composite index app/models.py declares (migration a1c4e7d92b35). The A/B test drops and recreates
+# this exact index, so its "before" state really has no (thread_id, created_at) index.
+INDEX_NAME = "ix_thread_messages_thread_created"
 PAGE_SIZE = 50
 WARMUP = 20
 SERVER_RUNS = 25
@@ -50,10 +52,7 @@ def redis_url():
 
 def composite_index():
     table = ThreadMessage.__table__
-    index = Index(INDEX_NAME, table.c.thread_id, table.c.created_at)
-    # Index() attaches itself to the table; detach it so create_all never builds it outside this benchmark.
-    table.indexes.discard(index)
-    return index
+    return next(index for index in table.indexes if index.name == INDEX_NAME)
 
 
 def read_query(thread_id):

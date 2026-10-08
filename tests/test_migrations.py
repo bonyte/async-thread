@@ -3,7 +3,6 @@ Schema migrations: the database schema must be buildable by Alembic, not only by
 """
 from pathlib import Path
 
-import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -58,7 +57,6 @@ def test_alembic_upgrade_head_builds_schema(tmp_path, monkeypatch):
         engine.dispose()
 
 
-@pytest.mark.xfail(strict=True, reason="no composite (thread_id, created_at) index on thread_messages (models.py, migrations)")
 def test_thread_messages_has_composite_thread_created_index(tmp_path, monkeypatch):
     """Reading a thread filters by thread_id and orders by created_at, so both the migrations and the models need the composite index."""
     db_file = tmp_path / "index.db"
