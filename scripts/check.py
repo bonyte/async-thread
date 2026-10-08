@@ -3,6 +3,7 @@ One command to verify the project after every change.
 
     python scripts/check.py          # tests + real-stack smoke test (Docker Postgres/Redis + live server)
     python scripts/check.py --fast   # tests only, a few seconds; use while iterating
+    CHECK_PORT=8006 python scripts/check.py   # use another server port if 8005 is busy
 
 Exits non-zero at the first failing step, so it can gate commits:
     python scripts/check.py && git commit ...
@@ -17,7 +18,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
-PORT = 8005
+PORT = int(os.environ.get("CHECK_PORT", "8005"))  # set CHECK_PORT to run several checks at once
 # Matches docker-compose.yml host ports; override by setting the env vars yourself.
 STACK_ENV = {
     "DATABASE_URL": os.environ.get("DATABASE_URL", "postgresql+asyncpg://user:password@localhost:55432/dbname"),
