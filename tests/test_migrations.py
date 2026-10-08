@@ -3,6 +3,7 @@ Schema migrations: the database schema must be buildable by Alembic, not only by
 """
 from pathlib import Path
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -55,3 +56,26 @@ def test_alembic_upgrade_head_builds_schema(tmp_path, monkeypatch):
         assert {"threads", "thread_messages"} <= tables, f"tables after re-upgrade: {sorted(tables)}"
     finally:
         engine.dispose()
+
+
+@pytest.mark.xfail(strict=True, reason="no composite (thread_id, created_at) index on thread_messages (models.py, migrations)")
+def test_thread_messages_has_composite_thread_created_index(tmp_path, monkeypatch):
+    """Reading a thread filters by thread_id and orders by created_at, so both the migrations and the models need the composite index."""
+    db_file = tmp_path / "index.db"
+    async_url = f"sqlite+aiosqlite:///{db_file.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", async_url)
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", async_url)
+    command.upgrade(cfg, "head")
+
+    wanted = ["thread_id", "created_at"]
+    engine = create_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        migrated = [ix["column_names"] for ix in inspect(engine).get_indexes("thread_messages")]
+    finally:
+        engine.dispose()
+    assert wanted in migrated, f"migrated indexes on thread_messages: {migrated}"
+
+    declared = [[c.name for c in ix.columns] for ix in Base.metadata.tables["thread_messages"].indexes]
+    assert wanted in declared, f"indexes declared in app.models: {declared}"
