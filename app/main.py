@@ -23,20 +23,13 @@ from fastapi import FastAPI
 
 from app import database
 from app.config import REDIS_URL
-from app.models import Base
 from app.routes import router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage app startup and shutdown."""
-    # REVIEW[HIGH]: create_all at startup is not a migration. Multiple instances race to run DDL, and schema
-    # changes (participant columns, sequence, client_message_id) can't be applied to existing tables.
-    # Fix: Alembic, as the plan's Stage 5.1 requires (`alembic upgrade head` as a deploy step).
-    # Startup
-    async with database.engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
+    # Startup. The schema is managed by Alembic: run `alembic upgrade head` before starting the server.
     database.redis_client = await redis.from_url(REDIS_URL, decode_responses=True)
 
     yield

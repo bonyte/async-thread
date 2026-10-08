@@ -29,6 +29,7 @@ async-thread/
 │   ├── conftest.py
 │   ├── test_threads.py
 │   └── test_messages.py
+├── alembic/           # migrations (alembic.ini at the root)
 ├── scripts/
 │   ├── check.py       # tests + real-stack smoke test (run before every commit)
 │   └── smoke.py       # end-to-end checks against a running server
@@ -47,16 +48,17 @@ source .venv/Scripts/activate      # PowerShell: .venv\Scripts\Activate.ps1 · m
 pip install -r requirements.txt
 
 docker compose up -d --wait        # Postgres + Redis
-python scripts/check.py            # tests + start server + smoke test, then stop
+python scripts/check.py            # tests + migrations + start server + smoke test, then stop
 
 # Run the server yourself:
 export DATABASE_URL=postgresql+asyncpg://user:password@localhost:55432/dbname
 export REDIS_URL=redis://:redispassword@localhost:56379
+alembic upgrade head               # create/update the tables (once, and after each new migration)
 uvicorn app.main:app --reload --port 8005
 ```
 
 On Windows PowerShell, set the variables with `$env:DATABASE_URL = "..."`.
-The tables are created at startup with `create_all`. There are no migrations yet.
+The schema is managed by Alembic (`alembic/`); the server no longer creates tables at startup, so run `alembic upgrade head` before starting it. Alembic reads `DATABASE_URL` (or `alembic -x url=...`).
 
 ## Development workflow
 
@@ -130,7 +132,6 @@ These are the most important ones; the code comments have details and fixes.
 - **Lost unread updates.** A message sent between a read's query and its reset is marked read without being shown.
 - **No idempotency on send.** A client retry creates a duplicate message, and the Redis write after commit can cause such retries.
 - **Ordering relies on app-server clocks**; pagination is offset-based.
-- **No migrations** (`create_all` at startup); the plan specifies Alembic.
 - **Tests run on SQLite** and run requests one after another, so the concurrency claim is not actually tested.
 - `participant_hash` collides for IDs containing `|`. For example, `("a|b","c")` and `("a","b|c")` produce the same hash.
 

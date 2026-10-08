@@ -3,19 +3,18 @@ Schema migrations: the database schema must be buildable by Alembic, not only by
 """
 from pathlib import Path
 
-import pytest
 from alembic import command
+from alembic.autogenerate import compare_metadata
 from alembic.config import Config
+from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect
+
+from app.models import Base
 
 ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = ROOT / "alembic.ini"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="REVIEW[HIGH] app/main.py:33: schema is built by create_all at startup; there are no Alembic migrations",
-)
 def test_alembic_upgrade_head_builds_schema(tmp_path, monkeypatch):
     """`alembic upgrade head` on an empty database creates every table the app needs."""
     assert ALEMBIC_INI.is_file(), (
@@ -37,6 +36,22 @@ def test_alembic_upgrade_head_builds_schema(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{db_file.as_posix()}")
     try:
         tables = set(inspect(engine).get_table_names())
+        assert {"threads", "thread_messages", "alembic_version"} <= tables, f"tables after upgrade head: {sorted(tables)}"
+
+        # The migrations must build exactly what the models describe: no missing or extra tables,
+        # columns, indexes or foreign keys, and no type differences.
+        with engine.connect() as conn:
+            mc = MigrationContext.configure(conn, opts={"compare_type": True})
+            diff = compare_metadata(mc, Base.metadata)
+        assert diff == [], f"migrations differ from app.models: {diff}"
+
+        # Round trip: downgrade removes every app table, upgrade brings them back.
+        command.downgrade(cfg, "base")
+        tables = set(inspect(engine).get_table_names())
+        assert not tables & {"threads", "thread_messages"}, f"tables after downgrade base: {sorted(tables)}"
+
+        command.upgrade(cfg, "head")
+        tables = set(inspect(engine).get_table_names())
+        assert {"threads", "thread_messages"} <= tables, f"tables after re-upgrade: {sorted(tables)}"
     finally:
         engine.dispose()
-    assert {"threads", "thread_messages", "alembic_version"} <= tables, f"tables after upgrade head: {sorted(tables)}"

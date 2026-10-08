@@ -51,6 +51,7 @@ def main() -> None:
         return
 
     step("Postgres + Redis", ["docker", "compose", "up", "-d", "--wait"])
+    step("Migrations", [PY, "-m", "alembic", "upgrade", "head"], env={**os.environ, **STACK_ENV})
 
     print(f"\n=== Server on :{PORT} (DATABASE_URL={STACK_ENV['DATABASE_URL']})", flush=True)
     log_path = ROOT / ".check-server.log"
