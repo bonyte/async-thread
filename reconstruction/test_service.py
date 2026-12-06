@@ -1,16 +1,18 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
 from reconstruction.service import create_app, make_engine, metadata
 
 
 @pytest.fixture
 def client(tmp_path):
-    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'messages.db'}")
-    metadata.create_all(engine)
-    with TestClient(create_app(engine)) as test_client:
+    url = f"sqlite+pysqlite:///{tmp_path / 'messages.db'}"
+    schema_engine = create_engine(url)
+    metadata.create_all(schema_engine)
+    schema_engine.dispose()
+    with TestClient(create_app(make_engine(url))) as test_client:
         yield test_client
-    engine.dispose()
 
 
 def test_thread_and_message_round_trip(client):
@@ -78,7 +80,7 @@ def test_responses_report_database_timings(client):
 def test_messages_have_thread_lookup_index(tmp_path):
     from sqlalchemy import inspect
 
-    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'schema.db'}")
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'schema.db'}")
     metadata.create_all(engine)
     indexes = inspect(engine).get_indexes("reconstruction_messages")
     engine.dispose()
@@ -97,3 +99,14 @@ def test_reads_reuse_pooled_connections(client):
     timings = parse_server_timing(client.get(url).headers["Server-Timing"])
     assert timings["connect"] == 0
     assert timings["db"] > 0
+
+
+def test_service_uses_asyncio_drivers():
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    from reconstruction.service import async_url
+
+    assert async_url("postgresql+psycopg2://user:secret@db/app").drivername == "postgresql+asyncpg"
+    assert async_url("sqlite+pysqlite:///messages.db").drivername == "sqlite+aiosqlite"
+    engine = make_engine("sqlite+pysqlite:///:memory:")
+    assert isinstance(engine, AsyncEngine)
