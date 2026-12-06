@@ -1,0 +1,34 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from reconstruction.service import create_app, make_engine, metadata
+
+
+@pytest.fixture
+def client(tmp_path):
+    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'messages.db'}")
+    metadata.create_all(engine)
+    with TestClient(create_app(engine)) as test_client:
+        yield test_client
+    engine.dispose()
+
+
+def test_thread_and_message_round_trip(client):
+    thread = client.post("/threads?sender_id=alice", json={"with_user_id": "bob"}).json()
+    same = client.post("/threads?sender_id=bob", json={"with_user_id": "alice"}).json()
+    assert thread["created"] is True
+    assert same == {"id": thread["id"], "created": False}
+
+    url = f"/threads/{thread['id']}/messages"
+    sent = client.post(f"{url}?sender_id=alice", json={"body": "hello"})
+    assert sent.status_code == 201
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["messages"][0]["body"] == "hello"
+
+
+def test_missing_thread_and_pagination_validation(client):
+    assert client.get("/threads/missing/messages").status_code == 404
+    assert client.post("/threads/missing/messages?sender_id=alice", json={"body": "x"}).status_code == 404
+    assert client.get("/threads/missing/messages?page=0").status_code == 422
