@@ -1,0 +1,247 @@
+{
+  "environment": {
+    "python": "3.12.4",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "postgres": "15.19",
+    "service_sha256": "fe7ebe2ac576bb75fd808d0cfa7d03b7c17c04189b070fb53d4cd4b529a17760",
+    "description": "local HTTP and PostgreSQL; synthetic messages; sequential requests, then a fixed number of concurrent clients"
+  },
+  "thread_sizes": {
+    "benchmark-heavy": 50000,
+    "benchmark-small": 100
+  },
+  "http": {
+    "benchmark-heavy": {
+      "samples": 50,
+      "mean_ms": 76.872,
+      "p50_ms": 72.209,
+      "p95_ms": 110.477,
+      "server_timing": {
+        "connect": {
+          "samples": 50,
+          "mean_ms": 31.426,
+          "p50_ms": 28.306,
+          "p95_ms": 46.998
+        },
+        "db": {
+          "samples": 50,
+          "mean_ms": 32.754,
+          "p50_ms": 29.937,
+          "p95_ms": 55.451
+        },
+        "other": {
+          "samples": 50,
+          "mean_ms": 9.585,
+          "p50_ms": 9.445,
+          "p95_ms": 13.984
+        }
+      }
+    },
+    "benchmark-small": {
+      "samples": 50,
+      "mean_ms": 64.777,
+      "p50_ms": 63.852,
+      "p95_ms": 82.975,
+      "server_timing": {
+        "connect": {
+          "samples": 50,
+          "mean_ms": 34.494,
+          "p50_ms": 32.889,
+          "p95_ms": 49.644
+        },
+        "db": {
+          "samples": 50,
+          "mean_ms": 17.349,
+          "p50_ms": 17.032,
+          "p95_ms": 24.477
+        },
+        "other": {
+          "samples": 50,
+          "mean_ms": 9.739,
+          "p50_ms": 9.686,
+          "p95_ms": 12.507
+        }
+      }
+    }
+  },
+  "concurrent_http": {
+    "benchmark-heavy": {
+      "samples": 200,
+      "mean_ms": 209.439,
+      "p50_ms": 202.006,
+      "p95_ms": 279.187,
+      "concurrency": 10,
+      "throughput_rps": 46.63
+    },
+    "benchmark-small": {
+      "samples": 200,
+      "mean_ms": 164.847,
+      "p50_ms": 161.804,
+      "p95_ms": 242.56,
+      "concurrency": 10,
+      "throughput_rps": 58.93
+    }
+  },
+  "postgres": {
+    "benchmark-heavy": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 14.014,
+        "p50_ms": 13.823,
+        "p95_ms": 19.344,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1522.21,
+          "Total Cost": 1522.22,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.0,
+              "Total Cost": 1397.25,
+              "Plan Rows": 49986,
+              "Plan Width": 0,
+              "Actual Rows": 50000,
+              "Actual Loops": 1,
+              "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-heavy'::text))",
+              "Rows Removed by Filter": 100
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 0.114,
+        "p50_ms": 0.091,
+        "p95_ms": 0.2,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.41,
+          "Total Cost": 4.08,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "ix_reconstruction_messages_thread_created",
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.41,
+              "Total Cost": 3663.23,
+              "Plan Rows": 49986,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Index Cond": "((thread_id)::text = 'benchmark-heavy'::text)",
+              "Rows Removed by Index Recheck": 0,
+              "Filter": "(is_deleted_by_sender IS FALSE)",
+              "Rows Removed by Filter": 0
+            }
+          ]
+        }
+      }
+    },
+    "benchmark-small": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 0.113,
+        "p50_ms": 0.097,
+        "p95_ms": 0.22,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 196.76,
+          "Total Cost": 196.77,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "ix_reconstruction_messages_thread_created",
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.41,
+              "Total Cost": 196.47,
+              "Plan Rows": 114,
+              "Plan Width": 0,
+              "Actual Rows": 100,
+              "Actual Loops": 1,
+              "Index Cond": "((thread_id)::text = 'benchmark-small'::text)",
+              "Rows Removed by Index Recheck": 0,
+              "Filter": "(is_deleted_by_sender IS FALSE)",
+              "Rows Removed by Filter": 0
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 0.089,
+        "p50_ms": 0.08,
+        "p95_ms": 0.17,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.41,
+          "Total Cost": 86.41,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "ix_reconstruction_messages_thread_created",
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.41,
+              "Total Cost": 196.47,
+              "Plan Rows": 114,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Index Cond": "((thread_id)::text = 'benchmark-small'::text)",
+              "Rows Removed by Index Recheck": 0,
+              "Filter": "(is_deleted_by_sender IS FALSE)",
+              "Rows Removed by Filter": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

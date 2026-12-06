@@ -17,7 +17,7 @@ import httpx
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
-from reconstruction.service import metadata
+from reconstruction.service import messages, metadata
 from reconstruction.timing import parse_server_timing
 
 ROOT = Path(__file__).resolve().parent
@@ -38,6 +38,8 @@ def summary(values):
 
 def seed(engine):
     metadata.create_all(engine)
+    for index in messages.indexes:
+        index.create(engine, checkfirst=True)
     with engine.begin() as conn:
         for thread_id, size in SIZES.items():
             present = conn.execute(

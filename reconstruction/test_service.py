@@ -73,3 +73,16 @@ def test_responses_report_database_timings(client):
     assert timings["db"] > 0
     assert timings["connect"] > 0
     assert timings["total"] >= timings["connect"] + timings["db"]
+
+
+def test_messages_have_thread_lookup_index(tmp_path):
+    from sqlalchemy import inspect
+
+    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'schema.db'}")
+    metadata.create_all(engine)
+    indexes = inspect(engine).get_indexes("reconstruction_messages")
+    engine.dispose()
+    assert {"name": "ix_reconstruction_messages_thread_created",
+            "column_names": ["thread_id", "created_at"]} in [
+        {"name": index["name"], "column_names": index["column_names"]} for index in indexes
+    ]

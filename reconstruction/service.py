@@ -12,6 +12,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     MetaData,
     String,
     Table,
@@ -41,6 +42,7 @@ messages = Table(
     Column("body", String(2000), nullable=False),
     Column("created_at", DateTime, nullable=False),
     Column("is_deleted_by_sender", Boolean, nullable=False, default=False),
+    Index("ix_reconstruction_messages_thread_created", "thread_id", "created_at"),
 )
 
 
