@@ -83,3 +83,75 @@ Observations from these runs:
 - Run-to-run variation is large (for example, a 41% higher HTTP mean in the
   heavy repeat run), so differences smaller than that should not be
   attributed to code changes.
+
+### Version 4: index, connection pool, asyncio — measured one at a time
+
+Version 4 adds the three changes in separate commits and benchmarks after
+each, so each row shows that change on top of the previous ones. Every row is
+50 sequential requests (after 10 warm-ups) plus 200 requests from 10
+concurrent clients, per thread. The project's existing `asyncpg` and
+`aiosqlite` packages provide the asyncio drivers.
+
+| Step | Run | Thread | HTTP mean | HTTP p95 | Connect | Statements | Other | 10-client mean | Throughput |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| v3 baseline | first / repeat | 50,000 | 101.0 / 142.2 ms | 129.1 / 205.1 ms | 32.0 / 47.9 ms | 55.9 / 75.7 ms | 10.0 / 14.2 ms | 292.9 / 345.6 ms | 33.0 / 27.7 req/s |
+| v3 baseline | first / repeat | 100 | 94.6 / 110.2 ms | 139.7 / 136.5 ms | 34.4 / 49.5 ms | 45.3 / 42.5 ms | 11.4 / 13.7 ms | 289.5 / 284.6 ms | 33.4 / 33.7 req/s |
+| + index | first / repeat | 50,000 | 116.1 / 76.9 ms | 143.8 / 110.5 ms | 55.1 / 31.4 ms | 39.6 / 32.8 ms | 15.9 / 9.6 ms | 429.6 / 209.4 ms | 22.1 / 46.6 req/s |
+| + index | first / repeat | 100 | 104.8 / 64.8 ms | 137.1 / 83.0 ms | 57.7 / 34.5 ms | 25.1 / 17.3 ms | 16.7 / 9.7 ms | 253.8 / 164.8 ms | 38.3 / 58.9 req/s |
+| + pool | first / repeat | 50,000 | 35.5 / 58.4 ms | 44.9 / 90.5 ms | 0 / 0 ms | 22.8 / 37.4 ms | 10.1 / 17.3 ms | 139.1 / 116.6 ms | 68.9 / 83.1 req/s |
+| + pool | first / repeat | 100 | 22.1 / 27.4 ms | 32.1 / 39.0 ms | 0 / 0 ms | 7.9 / 11.2 ms | 11.2 / 13.4 ms | 96.8 / 112.5 ms | 100.2 / 85.8 req/s |
+| + asyncio | first / repeat | 50,000 | 49.0 / 54.8 ms | 73.2 / 74.7 ms | 0 / 0 ms | 29.3 / 29.1 ms | 16.4 / 20.9 ms | 207.9 / 274.2 ms | 47.3 / 35.8 req/s |
+| + asyncio | first / repeat | 100 | 36.8 / 49.5 ms | 46.4 / 61.8 ms | 0 / 0 ms | 20.4 / 23.3 ms | 13.6 / 21.3 ms | 155.1 / 202.3 ms | 62.9 / 48.0 req/s |
+
+PostgreSQL execution times (`EXPLAIN ANALYZE`, 50 samples) for the first-page
+query fell from 12–54 ms (sequential scan of 50,000 rows plus sort) to about
+0.1 ms (index scan) for both threads. The count fell to about 0.1–0.2 ms for
+the 100-message thread; for the 50,000-message thread it remains a 12–21 ms
+sequential scan, because every row in the table belongs to that thread.
+
+Because the asyncio result went against expectations, the pooled synchronous
+and asyncio services were then run alternately, twice each, against the same
+database (`results-v4-interleaved-*.json`; each file's `service_sha256`
+identifies the code measured):
+
+| Run | Thread | HTTP mean | Statements | 10-client mean | Throughput |
+|---|---|---:|---:|---:|---:|
+| pool (sync) 1 | 50,000 | 49.8 ms | 27.5 ms | 162.6 ms | 57.8 req/s |
+| asyncio 1 | 50,000 | 50.0 ms | 24.8 ms | 285.5 ms | 34.5 req/s |
+| pool (sync) 2 | 50,000 | 45.4 ms | 23.9 ms | 168.0 ms | 57.4 req/s |
+| asyncio 2 | 50,000 | 52.4 ms | 25.9 ms | 280.5 ms | 35.0 req/s |
+| pool (sync) 1 | 100 | 29.5 ms | 8.9 ms | 169.7 ms | 57.1 req/s |
+| asyncio 1 | 100 | 59.8 ms | 30.2 ms | 196.5 ms | 49.8 req/s |
+| pool (sync) 2 | 100 | 26.7 ms | 8.3 ms | 141.4 ms | 68.2 req/s |
+| asyncio 2 | 100 | 46.6 ms | 22.3 ms | 195.4 ms | 49.9 req/s |
+
+### What the measurements support
+
+- In versions 1–3, the read path's time went mostly to the database: opening
+  a new connection per request and running statements that scanned the whole
+  messages table. Query plans and per-request timings both show this.
+- The index removed the scans and sort from the page query (about 0.1 ms in
+  PostgreSQL), but request latency barely moved in these runs, because
+  connection setup and round trips still dominated.
+- Connection pooling then gave the largest change in this setup: connect time
+  went to zero, sequential latency fell by roughly half or more, and
+  concurrent throughput roughly doubled.
+- Switching to asyncio did **not** improve this workload. In interleaved runs
+  it had lower concurrent throughput than the pooled synchronous service, and
+  higher statement time for the small thread. The cause was not isolated;
+  plausible contributors include asyncpg's prepared-statement round trips, a
+  single event loop on Windows, and the sync service already overlapping
+  database I/O in its 40-thread pool. Asyncio may still help with much
+  higher concurrency or slow I/O, which this benchmark does not test.
+- The remaining heavy-thread cost is counting 50,000 rows per read; a stored
+  or cached count would address it and was not part of this experiment.
+
+### Limitations
+
+Single machine, PostgreSQL in Docker Desktop on Windows, one uvicorn worker,
+synthetic data in two threads only, no Redis, no writes during reads, and
+50–200 samples per measurement. Run-to-run variation was often 30–50%, so
+only differences that recur across runs, like the pooling and asyncio
+results above, are worth acting on. These are new measurements from a
+reconstruction, not measurements from the original project's history or
+production.
