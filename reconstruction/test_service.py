@@ -38,3 +38,9 @@ def test_missing_thread_and_pagination_validation(client):
 def test_invalid_message_body_is_rejected(client, body):
     response = client.post("/threads/missing/messages?sender_id=alice", json={"body": body})
     assert response.status_code == 422
+
+
+def test_invalid_participant_ids_are_rejected(client):
+    assert client.post("/threads?sender_id=", json={"with_user_id": "bob"}).status_code == 422
+    assert client.post("/threads?sender_id=alice", json={"with_user_id": "x" * 37}).status_code == 422
+    assert client.post("/threads/missing/messages?sender_id=", json={"body": "hi"}).status_code == 422

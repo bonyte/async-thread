@@ -43,7 +43,7 @@ messages = Table(
 
 
 class CreateThread(BaseModel):
-    with_user_id: str
+    with_user_id: str = Field(min_length=1, max_length=36)
 
 
 class SendMessage(BaseModel):
@@ -58,7 +58,7 @@ def create_app(engine: Engine) -> FastAPI:
     app = FastAPI(title="Messaging reconstruction")
 
     @app.post("/threads", status_code=201)
-    def create_thread(request: CreateThread, sender_id: str):
+    def create_thread(request: CreateThread, sender_id: str = Query(..., min_length=1, max_length=36)):
         pair = "|".join(sorted((sender_id, request.with_user_id)))
         participant_hash = hashlib.sha256(pair.encode()).hexdigest()
         thread_id = str(uuid4())
@@ -74,7 +74,9 @@ def create_app(engine: Engine) -> FastAPI:
         return {"id": thread_id, "created": True}
 
     @app.post("/threads/{thread_id}/messages", status_code=201)
-    def send_message(thread_id: str, request: SendMessage, sender_id: str):
+    def send_message(
+        thread_id: str, request: SendMessage, sender_id: str = Query(..., min_length=1, max_length=36)
+    ):
         message = {
             "id": str(uuid4()),
             "thread_id": thread_id,
