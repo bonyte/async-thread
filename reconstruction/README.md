@@ -13,3 +13,9 @@ Install the project's dependencies and the additional dependency in
 `reconstruction/requirements.txt`. Set `RECONSTRUCTION_DATABASE_URL` to a
 dedicated PostgreSQL database before running the service or benchmarks.
 Never point the experiments at a database containing data you need to keep.
+
+The reconstructed service reproduces thread creation and message send/read,
+including page counts, but deliberately omits Redis unread counters and the
+original ORM. It is not a full replacement for the existing API. Version 1
+uses synchronous SQLAlchemy with a new connection per operation and no
+message lookup index.
