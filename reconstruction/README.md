@@ -50,3 +50,36 @@ Both thread sizes scan the whole messages table because there is no index on
 `thread_id`, which is why the 100-message thread is not much faster. The small
 thread's HTTP latency is far above its query times, so a large share of each
 request is spent outside query execution; version 3 instruments that.
+
+### Version 3: where request time goes
+
+Version 3 adds a `Server-Timing` header to every response, recording time
+spent opening database connections (`connect`), executing statements and
+fetching their rows (`db`), and the request's total. The benchmark summarizes
+these per request and adds a concurrent phase: 10 clients sending 200 reads
+per thread. The middleware itself adds some overhead, so version 3+ HTTP
+times are not strictly comparable with versions 1–2.
+
+| Run | Thread | HTTP mean | HTTP p95 | Connect mean | Statements mean | Other mean | 10-client mean | 10-client p95 | Throughput |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| first | 50,000 | 101.0 ms | 129.1 ms | 32.0 ms | 55.9 ms | 10.0 ms | 292.9 ms | 480.4 ms | 33.0 req/s |
+| repeat | 50,000 | 142.2 ms | 205.1 ms | 47.9 ms | 75.7 ms | 14.2 ms | 345.6 ms | 489.2 ms | 27.7 req/s |
+| first | 100 | 94.6 ms | 139.7 ms | 34.4 ms | 45.3 ms | 11.4 ms | 289.5 ms | 419.6 ms | 33.4 req/s |
+| repeat | 100 | 110.2 ms | 136.5 ms | 49.5 ms | 42.5 ms | 13.7 ms | 284.6 ms | 390.8 ms | 33.7 req/s |
+
+"Statements" covers the three statements a read makes (thread lookup, count,
+page), including client-server round trips. "Other" is total minus connect
+and statements: routing, validation and serialization.
+
+Observations from these runs:
+
+- Each read opens a new PostgreSQL connection (`NullPool`); opening it took
+  roughly a third of the server-side time.
+- The count and page queries filter out 50,000 rows with a sequential scan
+  for both threads, and the page query sorts the remainder. That is why the
+  100-message thread costs nearly as much as the 50,000-message thread.
+- With 10 clients, latency roughly triples while throughput stays near 30
+  requests/second: requests queue rather than run in parallel.
+- Run-to-run variation is large (for example, a 41% higher HTTP mean in the
+  heavy repeat run), so differences smaller than that should not be
+  attributed to code changes.

@@ -1,0 +1,275 @@
+{
+  "environment": {
+    "python": "3.12.4",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "postgres": "15.19",
+    "service_sha256": "36e396a3a5bfb4f309ca045a8d00cdc7a10b15e07e1284ee198ae44f25cd1f6b",
+    "description": "local HTTP and PostgreSQL; synthetic messages; sequential requests, then a fixed number of concurrent clients"
+  },
+  "thread_sizes": {
+    "benchmark-heavy": 50000,
+    "benchmark-small": 100
+  },
+  "http": {
+    "benchmark-heavy": {
+      "samples": 50,
+      "mean_ms": 142.206,
+      "p50_ms": 136.64,
+      "p95_ms": 205.064,
+      "server_timing": {
+        "connect": {
+          "samples": 50,
+          "mean_ms": 47.904,
+          "p50_ms": 47.632,
+          "p95_ms": 77.079
+        },
+        "db": {
+          "samples": 50,
+          "mean_ms": 75.65,
+          "p50_ms": 68.837,
+          "p95_ms": 123.61
+        },
+        "other": {
+          "samples": 50,
+          "mean_ms": 14.198,
+          "p50_ms": 13.373,
+          "p95_ms": 20.998
+        }
+      }
+    },
+    "benchmark-small": {
+      "samples": 50,
+      "mean_ms": 110.165,
+      "p50_ms": 107.346,
+      "p95_ms": 136.526,
+      "server_timing": {
+        "connect": {
+          "samples": 50,
+          "mean_ms": 49.525,
+          "p50_ms": 46.922,
+          "p95_ms": 63.457
+        },
+        "db": {
+          "samples": 50,
+          "mean_ms": 42.487,
+          "p50_ms": 40.196,
+          "p95_ms": 64.434
+        },
+        "other": {
+          "samples": 50,
+          "mean_ms": 13.699,
+          "p50_ms": 13.656,
+          "p95_ms": 17.19
+        }
+      }
+    }
+  },
+  "concurrent_http": {
+    "benchmark-heavy": {
+      "samples": 200,
+      "mean_ms": 345.58,
+      "p50_ms": 336.036,
+      "p95_ms": 489.159,
+      "concurrency": 10,
+      "throughput_rps": 27.66
+    },
+    "benchmark-small": {
+      "samples": 200,
+      "mean_ms": 284.575,
+      "p50_ms": 281.103,
+      "p95_ms": 390.791,
+      "concurrency": 10,
+      "throughput_rps": 33.72
+    }
+  },
+  "postgres": {
+    "benchmark-heavy": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 23.646,
+        "p50_ms": 22.407,
+        "p95_ms": 48.223,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1522.23,
+          "Total Cost": 1522.24,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.0,
+              "Total Cost": 1397.25,
+              "Plan Rows": 49991,
+              "Plan Width": 0,
+              "Actual Rows": 50000,
+              "Actual Loops": 1,
+              "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-heavy'::text))",
+              "Rows Removed by Filter": 100
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 35.049,
+        "p50_ms": 30.899,
+        "p95_ms": 69.366,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 3057.92,
+          "Total Cost": 3058.04,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 3057.92,
+              "Total Cost": 3182.89,
+              "Plan Rows": 49991,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "created_at"
+              ],
+              "Sort Method": "top-N heapsort",
+              "Sort Space Used": 32,
+              "Sort Space Type": "Memory",
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "reconstruction_messages",
+                  "Alias": "reconstruction_messages",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 1397.25,
+                  "Plan Rows": 49991,
+                  "Plan Width": 66,
+                  "Actual Rows": 50000,
+                  "Actual Loops": 1,
+                  "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-heavy'::text))",
+                  "Rows Removed by Filter": 100
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "benchmark-small": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 11.86,
+        "p50_ms": 11.341,
+        "p95_ms": 15.874,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1397.52,
+          "Total Cost": 1397.53,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.0,
+              "Total Cost": 1397.25,
+              "Plan Rows": 109,
+              "Plan Width": 0,
+              "Actual Rows": 100,
+              "Actual Loops": 1,
+              "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-small'::text))",
+              "Rows Removed by Filter": 50000
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 14.892,
+        "p50_ms": 13.479,
+        "p95_ms": 25.602,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1400.87,
+          "Total Cost": 1401.0,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 1400.87,
+              "Total Cost": 1401.14,
+              "Plan Rows": 109,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "created_at"
+              ],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 39,
+              "Sort Space Type": "Memory",
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "reconstruction_messages",
+                  "Alias": "reconstruction_messages",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 1397.25,
+                  "Plan Rows": 109,
+                  "Plan Width": 66,
+                  "Actual Rows": 100,
+                  "Actual Loops": 1,
+                  "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-small'::text))",
+                  "Rows Removed by Filter": 50000
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
