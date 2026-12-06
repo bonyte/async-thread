@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import (
     Boolean,
     Column,
@@ -47,7 +47,7 @@ class CreateThread(BaseModel):
 
 
 class SendMessage(BaseModel):
-    body: str
+    body: str = Field(min_length=1, max_length=2000)
 
 
 def make_engine(url: str) -> Engine:

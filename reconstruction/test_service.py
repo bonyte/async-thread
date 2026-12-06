@@ -32,3 +32,9 @@ def test_missing_thread_and_pagination_validation(client):
     assert client.get("/threads/missing/messages").status_code == 404
     assert client.post("/threads/missing/messages?sender_id=alice", json={"body": "x"}).status_code == 404
     assert client.get("/threads/missing/messages?page=0").status_code == 422
+
+
+@pytest.mark.parametrize("body", ["", "x" * 2001])
+def test_invalid_message_body_is_rejected(client, body):
+    response = client.post("/threads/missing/messages?sender_id=alice", json={"body": body})
+    assert response.status_code == 422
