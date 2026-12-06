@@ -44,3 +44,19 @@ def test_invalid_participant_ids_are_rejected(client):
     assert client.post("/threads?sender_id=", json={"with_user_id": "bob"}).status_code == 422
     assert client.post("/threads?sender_id=alice", json={"with_user_id": "x" * 37}).status_code == 422
     assert client.post("/threads/missing/messages?sender_id=", json={"body": "hi"}).status_code == 422
+
+
+def test_sender_can_soft_delete_own_message(client):
+    thread = client.post("/threads?sender_id=alice", json={"with_user_id": "bob"}).json()
+    url = f"/threads/{thread['id']}/messages"
+    first = client.post(f"{url}?sender_id=alice", json={"body": "keep"}).json()
+    second = client.post(f"{url}?sender_id=alice", json={"body": "remove"}).json()
+
+    assert client.delete(f"{url}/{second['id']}?sender_id=bob").status_code == 403
+    assert client.delete(f"{url}/{second['id']}?sender_id=alice").status_code == 204
+    assert client.delete(f"{url}/{second['id']}?sender_id=alice").status_code == 404
+    assert client.delete(f"{url}/missing?sender_id=alice").status_code == 404
+
+    page = client.get(url).json()
+    assert page["total"] == 1
+    assert [message["id"] for message in page["messages"]] == [first["id"]]

@@ -91,6 +91,24 @@ def create_app(engine: Engine) -> FastAPI:
             conn.execute(messages.insert().values(**message))
         return {key: message[key] for key in ("id", "sender_id", "body", "created_at")}
 
+    @app.delete("/threads/{thread_id}/messages/{message_id}", status_code=204)
+    def delete_message(thread_id: str, message_id: str, sender_id: str = Query(..., min_length=1, max_length=36)):
+        with engine.begin() as conn:
+            owner = conn.execute(
+                select(messages.c.sender_id).where(
+                    (messages.c.id == message_id)
+                    & (messages.c.thread_id == thread_id)
+                    & (messages.c.is_deleted_by_sender.is_(False))
+                )
+            ).scalar_one_or_none()
+            if owner is None:
+                raise HTTPException(status_code=404, detail="Message not found")
+            if owner != sender_id:
+                raise HTTPException(status_code=403, detail="Only the sender can delete a message")
+            conn.execute(
+                messages.update().where(messages.c.id == message_id).values(is_deleted_by_sender=True)
+            )
+
     @app.get("/threads/{thread_id}/messages")
     def read_messages(thread_id: str, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=100)):
         with engine.connect() as conn:
