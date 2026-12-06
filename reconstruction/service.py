@@ -23,6 +23,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import NullPool
 
+from reconstruction.timing import add_timing_middleware, instrument_engine
+
 metadata = MetaData()
 threads = Table(
     "reconstruction_threads",
@@ -51,11 +53,14 @@ class SendMessage(BaseModel):
 
 
 def make_engine(url: str) -> Engine:
-    return create_engine(url, poolclass=NullPool)
+    engine = create_engine(url, poolclass=NullPool)
+    instrument_engine(engine)
+    return engine
 
 
 def create_app(engine: Engine) -> FastAPI:
     app = FastAPI(title="Messaging reconstruction")
+    add_timing_middleware(app)
 
     @app.post("/threads", status_code=201)
     def create_thread(request: CreateThread, sender_id: str = Query(..., min_length=1, max_length=36)):

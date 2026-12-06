@@ -60,3 +60,16 @@ def test_sender_can_soft_delete_own_message(client):
     page = client.get(url).json()
     assert page["total"] == 1
     assert [message["id"] for message in page["messages"]] == [first["id"]]
+
+
+def test_responses_report_database_timings(client):
+    from reconstruction.timing import parse_server_timing
+
+    thread = client.post("/threads?sender_id=alice", json={"with_user_id": "bob"}).json()
+    response = client.get(f"/threads/{thread['id']}/messages")
+    timings = parse_server_timing(response.headers["Server-Timing"])
+
+    assert set(timings) == {"connect", "db", "total"}
+    assert timings["db"] > 0
+    assert timings["connect"] > 0
+    assert timings["total"] >= timings["connect"] + timings["db"]
