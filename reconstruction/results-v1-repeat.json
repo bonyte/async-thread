@@ -1,0 +1,217 @@
+{
+  "environment": {
+    "python": "3.12.4",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "postgres": "15.19",
+    "service_sha256": "ddf45d818bcfbe1899bffc10c6254429fcb652ff50aae28f79846adec2d7967f",
+    "description": "local HTTP and PostgreSQL; synthetic messages; sequential requests"
+  },
+  "thread_sizes": {
+    "benchmark-heavy": 50000,
+    "benchmark-small": 100
+  },
+  "http": {
+    "benchmark-heavy": {
+      "samples": 50,
+      "mean_ms": 115.189,
+      "p50_ms": 103.175,
+      "p95_ms": 180.091
+    },
+    "benchmark-small": {
+      "samples": 50,
+      "mean_ms": 88.515,
+      "p50_ms": 85.888,
+      "p95_ms": 115.941
+    }
+  },
+  "postgres": {
+    "benchmark-heavy": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 14.889,
+        "p50_ms": 14.687,
+        "p95_ms": 17.932,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1522.3,
+          "Total Cost": 1522.31,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.0,
+              "Total Cost": 1397.25,
+              "Plan Rows": 50018,
+              "Plan Width": 0,
+              "Actual Rows": 50000,
+              "Actual Loops": 1,
+              "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-heavy'::text))",
+              "Rows Removed by Filter": 100
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 33.215,
+        "p50_ms": 31.674,
+        "p95_ms": 49.713,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 3058.81,
+          "Total Cost": 3058.94,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 3058.81,
+              "Total Cost": 3183.86,
+              "Plan Rows": 50018,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "created_at"
+              ],
+              "Sort Method": "top-N heapsort",
+              "Sort Space Used": 32,
+              "Sort Space Type": "Memory",
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "reconstruction_messages",
+                  "Alias": "reconstruction_messages",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 1397.25,
+                  "Plan Rows": 50018,
+                  "Plan Width": 66,
+                  "Actual Rows": 50000,
+                  "Actual Loops": 1,
+                  "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-heavy'::text))",
+                  "Rows Removed by Filter": 100
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "benchmark-small": {
+      "count": {
+        "samples": 50,
+        "mean_ms": 18.919,
+        "p50_ms": 18.693,
+        "p95_ms": 25.317,
+        "plan": {
+          "Node Type": "Aggregate",
+          "Strategy": "Plain",
+          "Partial Mode": "Simple",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1397.45,
+          "Total Cost": 1397.46,
+          "Plan Rows": 1,
+          "Plan Width": 8,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "reconstruction_messages",
+              "Alias": "reconstruction_messages",
+              "Startup Cost": 0.0,
+              "Total Cost": 1397.25,
+              "Plan Rows": 82,
+              "Plan Width": 0,
+              "Actual Rows": 100,
+              "Actual Loops": 1,
+              "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-small'::text))",
+              "Rows Removed by Filter": 50000
+            }
+          ]
+        }
+      },
+      "page": {
+        "samples": 50,
+        "mean_ms": 12.313,
+        "p50_ms": 11.983,
+        "p95_ms": 16.134,
+        "plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1399.86,
+          "Total Cost": 1399.98,
+          "Plan Rows": 50,
+          "Plan Width": 66,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 1399.86,
+              "Total Cost": 1400.06,
+              "Plan Rows": 82,
+              "Plan Width": 66,
+              "Actual Rows": 50,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "created_at"
+              ],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 39,
+              "Sort Space Type": "Memory",
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "reconstruction_messages",
+                  "Alias": "reconstruction_messages",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 1397.25,
+                  "Plan Rows": 82,
+                  "Plan Width": 66,
+                  "Actual Rows": 100,
+                  "Actual Loops": 1,
+                  "Filter": "((is_deleted_by_sender IS FALSE) AND ((thread_id)::text = 'benchmark-small'::text))",
+                  "Rows Removed by Filter": 50000
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

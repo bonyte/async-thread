@@ -19,3 +19,9 @@ including page counts, but deliberately omits Redis unread counters and the
 original ORM. It is not a full replacement for the existing API. Version 1
 uses synchronous SQLAlchemy with a new connection per operation and no
 message lookup index.
+
+Run `python -m reconstruction.benchmark --out reconstruction/results-v1.json`
+from the repository root. The benchmark creates its own tables and synthetic
+rows in the configured database. It records sequential HTTP latency and
+PostgreSQL execution times for the count and first-page queries separately.
+It does not measure Redis, production traffic, or concurrency.
