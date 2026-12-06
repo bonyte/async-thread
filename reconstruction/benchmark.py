@@ -10,6 +10,7 @@ import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -98,7 +99,44 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def measure_http(iterations):
+def fetch_page(client, thread_id, size):
+    start = time.perf_counter()
+    response = client.get(f"/threads/{thread_id}/messages")
+    elapsed = (time.perf_counter() - start) * 1000
+    response.raise_for_status()
+    data = response.json()
+    if data["total"] != size or len(data["messages"]) != 50:
+        raise RuntimeError(f"Incorrect response for {thread_id}")
+    return elapsed, response
+
+
+def measure_concurrent(base_url, concurrency, total_requests):
+    """Send ``total_requests`` reads per thread from ``concurrency`` parallel clients."""
+    results = {}
+    for thread_id, size in SIZES.items():
+        clients = [httpx.Client(base_url=base_url, timeout=60) for _ in range(concurrency)]
+        try:
+            for client in clients:
+                fetch_page(client, thread_id, size)
+            per_client = total_requests // concurrency
+
+            def worker(client):
+                return [fetch_page(client, thread_id, size)[0] for _ in range(per_client)]
+
+            start = time.perf_counter()
+            with ThreadPoolExecutor(concurrency) as pool:
+                samples = [value for chunk in pool.map(worker, clients) for value in chunk]
+            wall = time.perf_counter() - start
+        finally:
+            for client in clients:
+                client.close()
+        results[thread_id] = summary(samples)
+        results[thread_id]["concurrency"] = concurrency
+        results[thread_id]["throughput_rps"] = round(len(samples) / wall, 2)
+    return results
+
+
+def measure_http(iterations, concurrency, concurrent_requests):
     port = free_port()
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "reconstruction.service:app_from_env",
@@ -124,13 +162,7 @@ def measure_http(iterations):
                 samples = []
                 server_parts = {"connect": [], "db": [], "other": []}
                 for iteration in range(iterations + 10):
-                    start = time.perf_counter()
-                    response = client.get(f"/threads/{thread_id}/messages")
-                    elapsed = (time.perf_counter() - start) * 1000
-                    response.raise_for_status()
-                    data = response.json()
-                    if data["total"] != size or len(data["messages"]) != 50:
-                        raise RuntimeError(f"Incorrect response for {thread_id}")
+                    elapsed, response = fetch_page(client, thread_id, size)
                     if iteration >= 10:
                         samples.append(elapsed)
                         timing = parse_server_timing(response.headers["Server-Timing"])
@@ -139,7 +171,8 @@ def measure_http(iterations):
                         server_parts["other"].append(timing["total"] - timing["connect"] - timing["db"])
                 results[thread_id] = summary(samples)
                 results[thread_id]["server_timing"] = {key: summary(values) for key, values in server_parts.items()}
-            return results
+            concurrent = measure_concurrent(f"http://127.0.0.1:{port}", concurrency, concurrent_requests)
+            return results, concurrent
     finally:
         server.terminate()
         try:
@@ -153,29 +186,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--iterations", type=int, default=50)
+    parser.add_argument("--concurrency", type=int, default=10)
+    parser.add_argument("--concurrent-requests", type=int, default=200)
     args = parser.parse_args()
     if args.iterations < 20:
         parser.error("--iterations must be at least 20")
+    if args.concurrency < 1 or args.concurrent_requests < 20 * args.concurrency:
+        parser.error("--concurrent-requests must be at least 20 per concurrent client")
     url = os.environ["RECONSTRUCTION_DATABASE_URL"]
     engine = create_engine(url, poolclass=NullPool)
     try:
         seed(engine)
         with engine.connect() as conn:
             postgres_version = conn.exec_driver_sql("SHOW server_version").scalar_one()
+        sequential, concurrent = measure_http(args.iterations, args.concurrency, args.concurrent_requests)
         result = {
             "environment": {
                 "python": platform.python_version(),
                 "platform": platform.platform(),
                 "postgres": postgres_version,
                 "service_sha256": hashlib.sha256((ROOT / "service.py").read_bytes()).hexdigest(),
-                "description": "local HTTP and PostgreSQL; synthetic messages; sequential requests",
+                "description": "local HTTP and PostgreSQL; synthetic messages; sequential requests, then a fixed number of concurrent clients",
             },
             "thread_sizes": SIZES,
-            "http": measure_http(args.iterations),
+            "http": sequential,
+            "concurrent_http": concurrent,
             "postgres": {key: postgres_measurements(engine, key, args.iterations) for key in SIZES},
         }
         args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps({key: result[key] for key in ("thread_sizes", "http")}, indent=2))
+        print(json.dumps({key: result[key] for key in ("thread_sizes", "http", "concurrent_http")}, indent=2))
     finally:
         engine.dispose()
 
