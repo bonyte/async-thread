@@ -17,6 +17,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
 from reconstruction.service import metadata
+from reconstruction.timing import parse_server_timing
 
 ROOT = Path(__file__).resolve().parent
 HEAVY = "benchmark-heavy"
@@ -121,6 +122,7 @@ def measure_http(iterations):
             results = {}
             for thread_id, size in SIZES.items():
                 samples = []
+                server_parts = {"connect": [], "db": [], "other": []}
                 for iteration in range(iterations + 10):
                     start = time.perf_counter()
                     response = client.get(f"/threads/{thread_id}/messages")
@@ -131,7 +133,12 @@ def measure_http(iterations):
                         raise RuntimeError(f"Incorrect response for {thread_id}")
                     if iteration >= 10:
                         samples.append(elapsed)
+                        timing = parse_server_timing(response.headers["Server-Timing"])
+                        server_parts["connect"].append(timing["connect"])
+                        server_parts["db"].append(timing["db"])
+                        server_parts["other"].append(timing["total"] - timing["connect"] - timing["db"])
                 results[thread_id] = summary(samples)
+                results[thread_id]["server_timing"] = {key: summary(values) for key, values in server_parts.items()}
             return results
     finally:
         server.terminate()
