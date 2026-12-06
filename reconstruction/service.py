@@ -22,7 +22,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import NullPool
 
 from reconstruction.timing import add_timing_middleware, instrument_engine
 
@@ -54,8 +53,12 @@ class SendMessage(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
+POOL_SIZE = 10
+POOL_MAX_OVERFLOW = 10
+
+
 def make_engine(url: str) -> Engine:
-    engine = create_engine(url, poolclass=NullPool)
+    engine = create_engine(url, pool_size=POOL_SIZE, max_overflow=POOL_MAX_OVERFLOW, pool_pre_ping=True)
     instrument_engine(engine)
     return engine
 

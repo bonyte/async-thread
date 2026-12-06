@@ -71,7 +71,7 @@ def test_responses_report_database_timings(client):
 
     assert set(timings) == {"connect", "db", "total"}
     assert timings["db"] > 0
-    assert timings["connect"] > 0
+    assert timings["connect"] >= 0
     assert timings["total"] >= timings["connect"] + timings["db"]
 
 
@@ -86,3 +86,14 @@ def test_messages_have_thread_lookup_index(tmp_path):
             "column_names": ["thread_id", "created_at"]} in [
         {"name": index["name"], "column_names": index["column_names"]} for index in indexes
     ]
+
+
+def test_reads_reuse_pooled_connections(client):
+    from reconstruction.timing import parse_server_timing
+
+    thread = client.post("/threads?sender_id=alice", json={"with_user_id": "bob"}).json()
+    url = f"/threads/{thread['id']}/messages"
+    client.get(url)
+    timings = parse_server_timing(client.get(url).headers["Server-Timing"])
+    assert timings["connect"] == 0
+    assert timings["db"] > 0
