@@ -52,3 +52,6 @@ logs/
 
 # Local check artifacts
 .check-server.log
+
+# Local reconstruction dependencies
+reconstruction/.deps/
